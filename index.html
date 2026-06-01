@@ -2,97 +2,222 @@
 <html lang="th">
 <head>
   <meta charset="UTF-8" />
-  <title>Customer Map - KC Petroleum</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Customer Map Search - KC Petroleum</title>
 
-  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
   <style>
-    body { margin: 0; font-family: Arial, sans-serif; }
-    #map { height: 100vh; width: 100%; }
-
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, Tahoma, sans-serif;
+      background: #f5f7fb;
+    }
+    #map {
+      width: 100%;
+      height: 100vh;
+    }
     .panel {
       position: absolute;
       top: 12px;
       left: 12px;
-      z-index: 999;
-      background: white;
-      padding: 12px;
-      border-radius: 12px;
-      box-shadow: 0 3px 12px rgba(0,0,0,0.25);
-      width: 320px;
+      z-index: 1000;
+      width: 365px;
+      max-height: calc(100vh - 24px);
+      overflow-y: auto;
+      background: #ffffff;
+      padding: 14px;
+      border-radius: 16px;
+      box-shadow: 0 6px 22px rgba(0,0,0,0.25);
     }
-
-    .panel h3 {
-      margin: 0 0 10px;
-      font-size: 18px;
+    .panel h2 {
+      margin: 0 0 6px;
+      font-size: 19px;
+      color: #17324d;
     }
-
+    .panel .subtitle {
+      font-size: 12px;
+      color: #666;
+      margin-bottom: 12px;
+    }
+    label {
+      display: block;
+      margin: 8px 0 4px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #333;
+    }
     input, select, button {
       width: 100%;
-      padding: 8px;
-      margin-bottom: 8px;
-      border: 1px solid #ccc;
-      border-radius: 8px;
+      padding: 9px 10px;
+      border: 1px solid #ccd3dd;
+      border-radius: 9px;
       font-size: 14px;
+      outline: none;
     }
-
-    button {
-      background: #0d6efd;
+    input:focus, select:focus {
+      border-color: #1d6fd8;
+      box-shadow: 0 0 0 2px rgba(29,111,216,0.12);
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .btn {
+      margin-top: 9px;
+      border: none;
       color: white;
       cursor: pointer;
-      border: none;
+      font-weight: 700;
     }
-
-    .count {
+    .btn-primary { background: #0d6efd; }
+    .btn-danger { background: #dc3545; }
+    .btn-secondary { background: #5f6c7b; }
+    .btn-success { background: #198754; }
+    .btn:hover { opacity: 0.92; }
+    .divider {
+      height: 1px;
+      background: #e5e7eb;
+      margin: 14px 0;
+    }
+    .result-box {
+      margin-top: 10px;
+      padding: 10px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
       font-size: 13px;
-      color: #555;
+      line-height: 1.55;
+      color: #222;
+    }
+    .small {
+      font-size: 12px;
+      color: #666;
+      line-height: 1.45;
+    }
+    .legend {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px 10px;
+      margin-top: 8px;
+      font-size: 12px;
+    }
+    .dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 5px;
+    }
+    .popup-title {
+      font-weight: 800;
+      font-size: 15px;
+      color: #17324d;
+      margin-bottom: 4px;
+    }
+    .map-link {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 6px 9px;
+      border-radius: 7px;
+      background: #0d6efd;
+      color: #fff !important;
+      text-decoration: none;
+      font-weight: 700;
+    }
+    .nearest-card {
+      border-bottom: 1px dashed #d1d5db;
+      padding: 7px 0;
+    }
+    .nearest-card:last-child { border-bottom: none; }
+
+    @media (max-width: 768px) {
+      .panel {
+        width: calc(100% - 24px);
+        max-height: 48vh;
+      }
+      #map { height: 100vh; }
     }
   </style>
 </head>
-
 <body>
 
-<div class="panel">
-  <h3>ค้นหาจุดลูกค้า</h3>
+  <div class="panel">
+    <h2>แผนที่ค้นหาลูกค้า</h2>
+    <div class="subtitle">ดึงข้อมูลจาก Google Sheet: Customers</div>
 
-  <input 
-    type="text" 
-    id="searchInput" 
-    placeholder="ค้นหา รหัสลูกค้า / ชื่อลูกค้า / สถานะ"
-  />
+    <label>ค้นหาลูกค้า</label>
+    <input id="searchInput" type="text" placeholder="รหัสลูกค้า / ชื่อลูกค้า / สถานะ / ผู้ดูแล" onkeydown="if(event.key==='Enter') applyFilter()" />
 
-  <select id="truckFilter">
-    <option value="">ทุก Truck ID</option>
-  </select>
+    <label>Filter: truck_id</label>
+    <select id="truckFilter" onchange="applyFilter()">
+      <option value="">ทุก Truck ID</option>
+    </select>
 
-  <button onclick="applyFilter()">ค้นหา / Filter</button>
-  <button onclick="resetFilter()">ล้างตัวกรอง</button>
+    <div class="row">
+      <button class="btn btn-primary" onclick="applyFilter()">ค้นหา</button>
+      <button class="btn btn-secondary" onclick="resetFilter()">ล้างตัวกรอง</button>
+    </div>
 
-  <div class="count" id="resultCount">กำลังโหลดข้อมูล...</div>
-</div>
+    <div id="resultCount" class="result-box">กำลังโหลดข้อมูล...</div>
 
-<div id="map"></div>
+    <div class="divider"></div>
 
-<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+    <h2>ค้นหาจุดที่สงสัย</h2>
+    <div class="small">กรอก Latitude, Longitude แล้วระบบจะหาลูกค้าที่ใกล้ที่สุด พร้อมระยะทาง และเปิด Google Maps ได้</div>
+
+    <div class="row">
+      <div>
+        <label>Latitude</label>
+        <input id="suspectLat" type="number" step="any" placeholder="เช่น 16.777706" />
+      </div>
+      <div>
+        <label>Longitude</label>
+        <input id="suspectLng" type="number" step="any" placeholder="เช่น 103.731110" />
+      </div>
+    </div>
+
+    <button class="btn btn-success" onclick="findNearestCustomer()">ค้นหาลูกค้าที่ใกล้จุดนี้</button>
+    <button class="btn btn-danger" onclick="clearSuspectPoint()">ล้างจุดที่สงสัย</button>
+
+    <div id="nearestResult" class="result-box">ยังไม่ได้ค้นหาจุดที่สงสัย</div>
+
+    <div class="divider"></div>
+
+    <div class="small"><b>สีสถานะลูกค้า</b></div>
+    <div class="legend">
+      <div><span class="dot" style="background:green"></span>active</div>
+      <div><span class="dot" style="background:orange"></span>risky</div>
+      <div><span class="dot" style="background:red"></span>dormant</div>
+      <div><span class="dot" style="background:black"></span>lost</div>
+    </div>
+  </div>
+
+  <div id="map"></div>
 
 <script>
   const SHEET_ID = "1KicClhZHtMr9bBmwLv31zvb0021SRUcGr2eRRagsO6c";
   const SHEET_NAME = "Customers";
-
-  const sheetUrl = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json&sheet=${SHEET_NAME}`;
+  const SHEET_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(SHEET_NAME)}`;
 
   let map;
   let allCustomers = [];
   let markersLayer = L.layerGroup();
+  let suspectMarker = null;
+  let nearestLine = null;
+  let nearestCustomerMarker = null;
 
   initMap();
   loadSheetData();
 
   function initMap() {
-    map = L.map("map").setView([16.7, 103.7], 9);
+    map = L.map("map", { zoomControl: true }).setView([16.7, 103.7], 9);
 
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
       attribution: "© OpenStreetMap"
     }).addTo(map);
 
@@ -101,16 +226,11 @@
 
   async function loadSheetData() {
     try {
-      const response = await fetch(sheetUrl);
+      const response = await fetch(SHEET_URL);
       const text = await response.text();
-
-      const jsonText = text.substring(
-        text.indexOf("{"),
-        text.lastIndexOf("}") + 1
-      );
-
+      const jsonText = text.substring(text.indexOf("{"), text.lastIndexOf("}") + 1);
       const data = JSON.parse(jsonText);
-      const rows = data.table.rows;
+      const rows = data.table.rows || [];
 
       allCustomers = rows.map(row => ({
         code: getCell(row, 0),
@@ -124,27 +244,30 @@
         prev_latest_sale: getCell(row, 8),
         count: getCell(row, 9),
         status: getCell(row, 10)
-      })).filter(c => !isNaN(c.latitude) && !isNaN(c.longitude));
+      })).filter(c => Number.isFinite(c.latitude) && Number.isFinite(c.longitude));
 
       createTruckFilter();
-      renderMarkers(allCustomers);
-
+      renderMarkers(allCustomers, true);
     } catch (error) {
-      document.getElementById("resultCount").innerText =
-        "โหลดข้อมูลไม่ได้ กรุณาตรวจสอบว่า Google Sheet เปิดแชร์แบบ Anyone with the link แล้ว";
       console.error(error);
+      document.getElementById("resultCount").innerHTML =
+        "โหลดข้อมูลไม่ได้<br>กรุณาตรวจสอบว่า Google Sheet เปิดแชร์เป็น Anyone with the link: Viewer";
     }
   }
 
   function getCell(row, index) {
-    return row.c[index] && row.c[index].v !== null ? row.c[index].v : "";
+    if (!row.c || !row.c[index]) return "";
+    const cell = row.c[index];
+    if (cell.f !== undefined && cell.f !== null) return cell.f;
+    if (cell.v !== undefined && cell.v !== null) return cell.v;
+    return "";
   }
 
   function createTruckFilter() {
     const truckFilter = document.getElementById("truckFilter");
-    const trucks = [...new Set(allCustomers.map(c => c.truck_id).filter(Boolean))];
+    const trucks = [...new Set(allCustomers.map(c => c.truck_id).filter(Boolean))].sort();
 
-    trucks.sort().forEach(truck => {
+    trucks.forEach(truck => {
       const option = document.createElement("option");
       option.value = truck;
       option.textContent = truck;
@@ -152,91 +275,210 @@
     });
   }
 
-  function renderMarkers(customers) {
+  function renderMarkers(customers, fit = false) {
     markersLayer.clearLayers();
 
     customers.forEach(c => {
+      const color = getStatusColor(c.status);
       const marker = L.circleMarker([c.latitude, c.longitude], {
         radius: 7,
-        color: getStatusColor(c.status),
-        fillColor: getStatusColor(c.status),
-        fillOpacity: 0.85
+        color: color,
+        fillColor: color,
+        fillOpacity: 0.85,
+        weight: 1
       });
 
-      marker.bindPopup(`
-        <b>${c.customer_name}</b><br>
-        รหัสลูกค้า: ${c.code}<br>
-        สาขา: ${c.branch}<br>
-        Truck ID: ${c.truck_id}<br>
-        ผู้ดูแล: ${c.person_incharge}<br>
-        ขายล่าสุด: ${formatDate(c.latest_sales)}<br>
-        ขายก่อนหน้า: ${formatDate(c.prev_latest_sale)}<br>
-        จำนวนครั้ง: ${c.count}<br>
-        สถานะ: <b>${c.status}</b>
-      `);
-
+      marker.bindPopup(customerPopupHtml(c));
       marker.addTo(markersLayer);
     });
 
-    document.getElementById("resultCount").innerText =
-      `พบลูกค้า ${customers.length} จุด`;
+    document.getElementById("resultCount").innerHTML = `พบลูกค้า <b>${customers.length}</b> จุด จากทั้งหมด <b>${allCustomers.length}</b> จุด`;
+
+    if (fit && customers.length > 0) {
+      const bounds = L.latLngBounds(customers.map(c => [c.latitude, c.longitude]));
+      map.fitBounds(bounds, { padding: [50, 50] });
+    }
+  }
+
+  function customerPopupHtml(c) {
+    const googleMapUrl = makeGoogleMapUrl(c.latitude, c.longitude);
+    return `
+      <div class="popup-title">${escapeHtml(c.customer_name || "ไม่ระบุชื่อลูกค้า")}</div>
+      รหัสลูกค้า: ${escapeHtml(c.code)}<br>
+      สาขา: ${escapeHtml(c.branch)}<br>
+      Truck ID: <b>${escapeHtml(c.truck_id)}</b><br>
+      ผู้ดูแล: ${escapeHtml(c.person_incharge)}<br>
+      ขายล่าสุด: ${escapeHtml(c.latest_sales)}<br>
+      ขายก่อนหน้า: ${escapeHtml(c.prev_latest_sale)}<br>
+      จำนวนครั้ง: ${escapeHtml(c.count)}<br>
+      สถานะ: <b>${escapeHtml(c.status)}</b><br>
+      Lat, Long: ${c.latitude}, ${c.longitude}<br>
+      <a class="map-link" href="${googleMapUrl}" target="_blank" rel="noopener">เปิดใน Google Maps</a>
+    `;
   }
 
   function applyFilter() {
-    const keyword = document.getElementById("searchInput").value.toLowerCase();
+    const keyword = document.getElementById("searchInput").value.trim().toLowerCase();
     const truck = document.getElementById("truckFilter").value;
 
     const filtered = allCustomers.filter(c => {
-      const text = `
-        ${c.code}
-        ${c.customer_name}
-        ${c.status}
-        ${c.person_incharge}
-        ${c.branch}
-        ${c.truck_id}
-      `.toLowerCase();
-
-      const matchKeyword = text.includes(keyword);
+      const text = `${c.code} ${c.customer_name} ${c.status} ${c.person_incharge} ${c.branch} ${c.truck_id}`.toLowerCase();
+      const matchKeyword = keyword === "" || text.includes(keyword);
       const matchTruck = truck === "" || c.truck_id === truck;
-
       return matchKeyword && matchTruck;
     });
 
-    renderMarkers(filtered);
-
-    if (filtered.length > 0) {
-      const bounds = L.latLngBounds(filtered.map(c => [c.latitude, c.longitude]));
-      map.fitBounds(bounds, { padding: [40, 40] });
-    }
+    renderMarkers(filtered, true);
   }
 
   function resetFilter() {
     document.getElementById("searchInput").value = "";
     document.getElementById("truckFilter").value = "";
-    renderMarkers(allCustomers);
+    renderMarkers(allCustomers, true);
+  }
 
-    if (allCustomers.length > 0) {
-      const bounds = L.latLngBounds(allCustomers.map(c => [c.latitude, c.longitude]));
-      map.fitBounds(bounds, { padding: [40, 40] });
+  function findNearestCustomer() {
+    const lat = parseFloat(document.getElementById("suspectLat").value);
+    const lng = parseFloat(document.getElementById("suspectLng").value);
+
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+      alert("กรุณากรอก Latitude และ Longitude ให้ถูกต้อง");
+      return;
+    }
+    if (allCustomers.length === 0) {
+      alert("ยังไม่มีข้อมูลลูกค้า หรือข้อมูลยังโหลดไม่เสร็จ");
+      return;
+    }
+
+    const truck = document.getElementById("truckFilter").value;
+    const searchBase = truck ? allCustomers.filter(c => c.truck_id === truck) : allCustomers;
+
+    if (searchBase.length === 0) {
+      alert("ไม่พบลูกค้าตาม Truck ID ที่เลือก");
+      return;
+    }
+
+    const nearestList = searchBase
+      .map(c => ({ ...c, distance: haversineDistance(lat, lng, c.latitude, c.longitude) }))
+      .sort((a, b) => a.distance - b.distance);
+
+    const nearest = nearestList[0];
+
+    clearSuspectLayersOnly();
+
+    suspectMarker = L.marker([lat, lng]).addTo(map).bindPopup(`
+      <div class="popup-title">จุดที่สงสัย</div>
+      Lat: ${lat}<br>
+      Long: ${lng}<br>
+      <a class="map-link" href="${makeGoogleMapUrl(lat, lng)}" target="_blank" rel="noopener">เปิดจุดนี้ใน Google Maps</a>
+    `).openPopup();
+
+    nearestCustomerMarker = L.circleMarker([nearest.latitude, nearest.longitude], {
+      radius: 12,
+      color: "#ff0000",
+      fillColor: "#ffff00",
+      fillOpacity: 0.95,
+      weight: 3
+    }).addTo(map).bindPopup(customerPopupHtml(nearest));
+
+    nearestLine = L.polyline(
+      [[lat, lng], [nearest.latitude, nearest.longitude]],
+      { color: "red", weight: 3, dashArray: "6, 6" }
+    ).addTo(map);
+
+    const bounds = L.latLngBounds([[lat, lng], [nearest.latitude, nearest.longitude]]);
+    map.fitBounds(bounds, { padding: [70, 70] });
+
+    const suspectMapUrl = makeGoogleMapUrl(lat, lng);
+    const nearestMapUrl = makeGoogleMapUrl(nearest.latitude, nearest.longitude);
+    const directionUrl = makeDirectionUrl(lat, lng, nearest.latitude, nearest.longitude);
+
+    document.getElementById("nearestResult").innerHTML = `
+      <b>ลูกค้าที่ใกล้ที่สุด</b><br>
+      ${escapeHtml(nearest.customer_name)}<br>
+      รหัสลูกค้า: ${escapeHtml(nearest.code)}<br>
+      Truck ID: ${escapeHtml(nearest.truck_id)}<br>
+      สถานะ: ${escapeHtml(nearest.status)}<br>
+      ระยะห่างประมาณ: <b>${nearest.distance.toFixed(3)} กม.</b><br>
+      <a class="map-link" href="${nearestMapUrl}" target="_blank" rel="noopener">เปิดลูกค้าใน Google Maps</a>
+      <a class="map-link" href="${suspectMapUrl}" target="_blank" rel="noopener">เปิดจุดสงสัย</a>
+      <a class="map-link" href="${directionUrl}" target="_blank" rel="noopener">นำทางจากจุดสงสัยไปลูกค้า</a>
+      <br><br>
+      <b>ใกล้เคียง 5 อันดับแรก${truck ? ` เฉพาะ ${escapeHtml(truck)}` : ""}</b>
+      ${nearestList.slice(0, 5).map((c, i) => `
+        <div class="nearest-card">
+          <b>${i + 1}. ${escapeHtml(c.customer_name)}</b><br>
+          รหัส: ${escapeHtml(c.code)} | Truck: ${escapeHtml(c.truck_id)}<br>
+          ระยะ: <b>${c.distance.toFixed(3)} กม.</b><br>
+          <a href="${makeGoogleMapUrl(c.latitude, c.longitude)}" target="_blank" rel="noopener">เปิด Google Maps</a>
+        </div>
+      `).join("")}
+    `;
+  }
+
+  function clearSuspectPoint() {
+    document.getElementById("suspectLat").value = "";
+    document.getElementById("suspectLng").value = "";
+    document.getElementById("nearestResult").innerHTML = "ยังไม่ได้ค้นหาจุดที่สงสัย";
+    clearSuspectLayersOnly();
+  }
+
+  function clearSuspectLayersOnly() {
+    if (suspectMarker) {
+      map.removeLayer(suspectMarker);
+      suspectMarker = null;
+    }
+    if (nearestLine) {
+      map.removeLayer(nearestLine);
+      nearestLine = null;
+    }
+    if (nearestCustomerMarker) {
+      map.removeLayer(nearestCustomerMarker);
+      nearestCustomerMarker = null;
     }
   }
 
+  function haversineDistance(lat1, lon1, lat2, lon2) {
+    const R = 6371;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c;
+  }
+
+  function toRad(value) {
+    return value * Math.PI / 180;
+  }
+
   function getStatusColor(status) {
-    status = String(status).toLowerCase();
-
-    if (status.includes("active")) return "green";
-    if (status.includes("risky")) return "orange";
-    if (status.includes("dormant")) return "red";
-    if (status.includes("lost")) return "black";
-
+    const s = String(status || "").toLowerCase();
+    if (s.includes("active")) return "green";
+    if (s.includes("risky")) return "orange";
+    if (s.includes("dormant")) return "red";
+    if (s.includes("lost")) return "black";
     return "blue";
   }
 
-  function formatDate(value) {
-    if (!value) return "-";
-    return value;
+  function makeGoogleMapUrl(lat, lng) {
+    return `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+  }
+
+  function makeDirectionUrl(fromLat, fromLng, toLat, toLng) {
+    return `https://www.google.com/maps/dir/?api=1&origin=${fromLat},${fromLng}&destination=${toLat},${toLng}&travelmode=driving`;
+  }
+
+  function escapeHtml(value) {
+    return String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
   }
 </script>
-
 </body>
 </html>
